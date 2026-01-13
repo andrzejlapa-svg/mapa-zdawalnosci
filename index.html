@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no, viewport-fit=cover">
+<title>Mapa Ośrodków Egzaminowania</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    -webkit-text-size-adjust: 100%;
+    -moz-text-size-adjust: 100%;
+    -ms-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: pan-y;
+    overflow-x: hidden;
+    /* Safari-specific fixes */
+    -webkit-overflow-scrolling: touch;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Safari iOS specific - prevent auto-zoom */
+input, select, textarea, button {
+    font-size: 16px !important;
+}
+
+@supports (-webkit-touch-callout: none) {
+    body {
+        -webkit-text-size-adjust: none;
+    }
+}
+
+#mapa-osrodkow {
+    width: 100%;
+    height: 500px;
+    max-width: 1000px;
+    margin: 0 auto;
+    position: relative;
+}
+
+/* Tablet */
+@media (max-width: 768px) and (min-width: 481px) {
+    #mapa-osrodkow {
+        max-width: 768px;
+        height: 400px;
+    }
+}
+
+/* Mobile landscape */
+@media (max-width: 480px) and (orientation: landscape) {
+    #mapa-osrodkow {
+        max-width: 480px;
+        height: 400px;
+    }
+}
+
+/* Mobile portrait */
+@media (max-width: 480px) and (orientation: portrait) {
+    #mapa-osrodkow {
+        max-width: 343px;
+        height: 400px;
+    }
+}
+
+.custom-popup {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.custom-popup h3 {
+    margin: 0 0 10px 0;
+    color: #2c5aa0;
+    font-size: 16px;
+}
+
+.custom-popup .pass-rate {
+    font-size: 28px;
+    font-weight: bold;
+    margin: 10px 0;
+    text-align: center;
+}
+
+.custom-popup .pass-rate.very-high {
+    color: #15803d;
+}
+
+.custom-popup .pass-rate.high {
+    color: #22c55e;
+}
+
+.custom-popup .pass-rate.medium {
+    color: #eab308;
+}
+
+.custom-popup .pass-rate.low {
+    color: #f97316;
+}
+
+.custom-popup .pass-rate.very-low {
+    color: #dc2626;
+}
+
+.custom-popup .details {
+    font-size: 13px;
+    color: #666;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.legend {
+    position: absolute;
+    top: 60px;
+    left: 10px;
+    z-index: 1000;
+    background: white;
+    padding: 12px 15px;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    font-size: 12px;
+}
+
+/* Hide legend on mobile devices */
+@media (max-width: 768px) {
+    .legend {
+        display: none;
+    }
+}
+
+.legend h4 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    margin: 4px 0;
+}
+
+.legend-color {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    margin-right: 8px;
+    border: 1px solid #999;
+    flex-shrink: 0;
+}
+
+.legend-color.very-high { background: #15803d; }
+.legend-color.high { background: #22c55e; }
+.legend-color.medium { background: #eab308; }
+.legend-color.low { background: #f97316; }
+.legend-color.very-low { background: #dc2626; }
+
+/* Zoom controls styling */
+.leaflet-control-zoom {
+    border: none !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+@media (min-width: 769px) {
+    .leaflet-control-zoom {
+        display: flex !important;
+        flex-direction: row !important;
+    }
+    
+    .leaflet-control-zoom a {
+        border-radius: 0 !important;
+    }
+    
+    .leaflet-control-zoom a:first-child {
+        border-radius: 4px 0 0 4px !important;
+        border-right: 1px solid #ccc !important;
+    }
+    
+    .leaflet-control-zoom a:last-child {
+        border-radius: 0 4px 4px 0 !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .leaflet-control-zoom {
+        display: none !important;
+    }
+}
+
+.custom-tooltip {
+    background: rgba(0, 0, 0, 0.85);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.custom-tooltip::before {
+    border-top-color: rgba(0, 0, 0, 0.85);
+}
+
+/* Label marker styling */
+.label-marker {
+    display: inline-block !important;
+    width: auto !important;
+}
+
+.label-marker > div {
+    transform: translate(-50%, -50%);
+}
+
+/* Prevent Leaflet attribution from causing zoom issues */
+.leaflet-control-attribution {
+    font-size: 10px !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+}
+
+@media (max-width: 768px) {
+    .leaflet-control-attribution {
+        font-size: 8px !important;
+        opacity: 0.7;
+    }
+    
+    .leaflet-container {
+        max-width: 100% !important;
+        overflow: hidden !important;
+    }
+}
+</style>
+</head>
+<body>
+
+<div style="width: 100%; max-width: 100vw; overflow: hidden; margin: 0; padding: 0; box-sizing: border-box;">
+    <div id="mapa-osrodkow"></div>
+
+    <div class="legend">
+    <h4>Zdawalność</h4>
+    <div class="legend-item">
+        <div class="legend-color very-high"></div>
+        <span>≥ 45%</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color high"></div>
+        <span>40-44%</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color medium"></div>
+        <span>35-39%</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color low"></div>
+        <span>30-34%</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color very-low"></div>
+        <span>< 30%</span>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Safari iOS FIX - wymuszaj viewport
+    (function() {
+        var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+        if (isSafari) {
+            var viewportMeta = document.querySelector('meta[name="viewport"]');
+            if (viewportMeta) {
+                // Wymuś viewport wielokrotnie
+                var forceViewport = function() {
+                    viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, shrink-to-fit=no');
+                };
+                
+                forceViewport();
+                setTimeout(forceViewport, 0);
+                setTimeout(forceViewport, 100);
+                setTimeout(forceViewport, 300);
+                setTimeout(forceViewport, 500);
+                setTimeout(forceViewport, 1000);
+                
+                // Zablokuj gesturestart który Safari używa do zoomu
+                document.addEventListener('gesturestart', function(e) {
+                    e.preventDefault();
+                }, false);
+            }
+        }
+    })();
+    
+    // Inicjalizacja mapy - centrum na Polsce
+    const map = L.map('mapa-osrodkow', {
+        center: [52.0, 19.2],
+        zoom: 5.8,
+        minZoom: 5,
+        maxZoom: 12,
+        zoomControl: true,
+        scrollWheelZoom: true,
+        dragging: true,
+        touchZoom: true,
+        doubleClickZoom: true,
+        boxZoom: true,
+        tap: false,
+        tapTolerance: 15
+    });
+
+    // Dodanie warstwy mapy (jasny szary motyw)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 20
+    }).addTo(map);
+
+    // Przykładowe dane - 40 losowych ośrodków (wskaźniki 25-45%)
+    const centers = [
+        { name: "Warszawa Centrum", lat: 52.2297, lon: 21.0122, rate: 42 },
+        { name: "Kraków Podgórze", lat: 50.0647, lon: 19.9450, rate: 38 },
+        { name: "Wrocław Śródmieście", lat: 51.1079, lon: 17.0385, rate: 31 },
+        { name: "Poznań Grunwald", lat: 52.4064, lon: 16.9252, rate: 45 },
+        { name: "Gdańsk Oliwa", lat: 54.4120, lon: 18.5675, rate: 37 },
+        { name: "Szczecin Prawobrzeże", lat: 53.4285, lon: 14.5528, rate: 28 },
+        { name: "Łódź Bałuty", lat: 51.7592, lon: 19.4560, rate: 34 },
+        { name: "Katowice Centrum", lat: 50.2649, lon: 19.0238, rate: 41 },
+        { name: "Lublin Bronowice", lat: 51.2465, lon: 22.5684, rate: 36 },
+        { name: "Bydgoszcz Fordon", lat: 53.1235, lon: 18.0084, rate: 32 },
+        { name: "Białystok Antoniuk", lat: 53.1325, lon: 23.1688, rate: 43 },
+        { name: "Gdynia Redłowo", lat: 54.5189, lon: 18.5305, rate: 44 },
+        { name: "Częstochowa Północ", lat: 50.8118, lon: 19.1203, rate: 27 },
+        { name: "Radom Gołębiów", lat: 51.4027, lon: 21.1471, rate: 30 },
+        { name: "Sosnowiec Zagórze", lat: 50.2862, lon: 19.1040, rate: 35 },
+        { name: "Toruń Bielany", lat: 53.0138, lon: 18.5984, rate: 40 },
+        { name: "Kielce Ślichowice", lat: 50.8661, lon: 20.6286, rate: 33 },
+        { name: "Gliwice Łabędy", lat: 50.2945, lon: 18.6714, rate: 38 },
+        { name: "Rzeszów Baranówka", lat: 50.0412, lon: 22.0040, rate: 42 },
+        { name: "Olsztyn Jaroty", lat: 53.7784, lon: 20.4801, rate: 35 },
+        { name: "Bielsko-Biała Lipnik", lat: 49.8224, lon: 19.0448, rate: 39 },
+        { name: "Rybnik Boguszowice", lat: 50.0971, lon: 18.5463, rate: 32 },
+        { name: "Tychy Paprocany", lat: 50.1280, lon: 18.9897, rate: 37 },
+        { name: "Opole Nowa Wieś", lat: 50.6751, lon: 17.9213, rate: 34 },
+        { name: "Elbląg Zawada", lat: 54.1522, lon: 19.4042, rate: 29 },
+        { name: "Płock Podolszyce", lat: 52.5463, lon: 19.7065, rate: 36 },
+        { name: "Wałbrzych Biały Kamień", lat: 50.7842, lon: 16.2844, rate: 31 },
+        { name: "Włocławek Zazamcze", lat: 52.6483, lon: 19.0677, rate: 33 },
+        { name: "Tarnów Mościce", lat: 50.0121, lon: 20.9858, rate: 41 },
+        { name: "Koszalin Morskie", lat: 54.1943, lon: 16.1714, rate: 38 },
+        { name: "Kalisz Dobrzec", lat: 51.7613, lon: 18.0911, rate: 33 },
+        { name: "Legnica Piekary", lat: 51.2070, lon: 16.1619, rate: 28 },
+        { name: "Grudziądz Strzemięcin", lat: 53.4837, lon: 18.7536, rate: 30 },
+        { name: "Słupsk Zachód", lat: 54.4641, lon: 17.0285, rate: 40 },
+        { name: "Jaworzno Szczakowa", lat: 50.2049, lon: 19.2758, rate: 43 },
+        { name: "Jastrzębie-Zdrój Centrum", lat: 49.9529, lon: 18.5940, rate: 44 },
+        { name: "Jelenia Góra Zabobrze", lat: 50.9010, lon: 15.7207, rate: 39 },
+        { name: "Nowy Sącz Biegonice", lat: 49.6247, lon: 20.6931, rate: 26 },
+        { name: "Konin Chorzeń", lat: 52.2230, lon: 18.2510, rate: 45 },
+        { name: "Piotrków Trybunalski", lat: 51.4054, lon: 19.7033, rate: 25 }
+    ];
+
+    // Przechowuj markery globalnie
+    const markers = [];
+
+    // Funkcja określająca kolor markera na podstawie wskaźnika (25-45%)
+    function getMarkerColor(rate) {
+        if (rate >= 45) return '#15803d';
+        if (rate >= 40) return '#22c55e';
+        if (rate >= 35) return '#eab308';
+        if (rate >= 30) return '#f97316';
+        return '#dc2626';
+    }
+
+    // Funkcja określająca klasę CSS dla wskaźnika
+    function getRateClass(rate) {
+        if (rate >= 45) return 'very-high';
+        if (rate >= 40) return 'high';
+        if (rate >= 35) return 'medium';
+        if (rate >= 30) return 'low';
+        return 'very-low';
+    }
+
+    // Tworzenie niestandardowej ikony - kropka, tekst tylko na dużym zoomie
+    function createCustomIcon(color, name) {
+        const currentZoom = map.getZoom();
+        const showText = currentZoom >= 8;
+        
+        if (showText) {
+            return L.divIcon({
+                className: 'label-marker',
+                html: `<div style="
+                    background-color: ${color}; 
+                    color: white; 
+                    padding: 4px 10px; 
+                    border-radius: 4px; 
+                    font-size: 11px;
+                    font-weight: 600;
+                    white-space: nowrap;
+                    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+                    border: 1px solid rgba(255,255,255,0.3);
+                    text-align: center;
+                    display: inline-block;
+                ">${name}</div>`,
+                iconSize: null,
+                iconAnchor: null,
+                popupAnchor: [0, -15]
+            });
+        } else {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="
+                    background-color: ${color}; 
+                    width: 12px; 
+                    height: 12px; 
+                    border-radius: 50%; 
+                    border: 2px solid white; 
+                    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+                "></div>`,
+                iconSize: [12, 12],
+                iconAnchor: [6, 6],
+                popupAnchor: [0, -6]
+            });
+        }
+    }
+
+    // Dodawanie markerów do mapy
+    centers.forEach(center => {
+        const color = getMarkerColor(center.rate);
+        const icon = createCustomIcon(color, center.name);
+        const rateClass = getRateClass(center.rate);
+        
+        const popupContent = `
+            <div class="custom-popup">
+                <h3>${center.name}</h3>
+                <div class="pass-rate ${rateClass}">${center.rate}%</div>
+                <div class="details">
+                    <strong>Wskaźnik zdawalności</strong><br>
+                    Kategoria B
+                </div>
+            </div>
+        `;
+        
+        const marker = L.marker([center.lat, center.lon], { icon: icon })
+            .addTo(map)
+            .bindPopup(popupContent, {
+                maxWidth: 250,
+                className: 'custom-popup-container'
+            });
+        
+        markers.push({ marker: marker, center: center, color: color });
+    });
+    
+    // Aktualizuj ikony markerów przy zmianie zoomu
+    map.on('zoomend', function() {
+        markers.forEach(item => {
+            const newIcon = createCustomIcon(item.color, item.center.name);
+            item.marker.setIcon(newIcon);
+        });
+    });
+</script>
+
+</div>
+
+</body>
+</html>
